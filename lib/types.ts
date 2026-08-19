@@ -36,6 +36,9 @@ export type TeamProgress = {
   wonRunnerUp: boolean;
   wonThirdPlace: boolean;
   wonWorldCup: boolean;
+  wonLeague?: boolean;
+  wonLeagueRunnerUp?: boolean;
+  wonLeagueThirdPlace?: boolean;
   baseScore?: number;
 };
 

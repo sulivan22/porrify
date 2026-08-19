@@ -163,6 +163,9 @@ function createEmptyProgressBaseline(competitionKey: CompetitionKey, teamCode: s
     wonRunnerUp: false,
     wonThirdPlace: false,
     wonWorldCup: false,
+    wonLeague: false,
+    wonLeagueRunnerUp: false,
+    wonLeagueThirdPlace: false,
     baseScore: 0
   };
 }
@@ -266,9 +269,12 @@ export async function upsertEntry(input: Omit<Entry, "totalScore">) {
     .catch(() => demoProgress.filter((item) => item.competitionKey === input.competitionKey));
 
   const baselineMap = new Map((existingEntry?.progressBaseline ?? []).map((item) => [item.teamCode, item]));
-  const progressBaseline = input.picks.map((pick) => {
-    return baselineMap.get(pick.teamCode) ?? getCurrentOrEmptyProgress(input.competitionKey, pick.teamCode, progress);
-  });
+  const progressBaseline =
+    input.competitionKey === "la-liga"
+      ? []
+      : input.picks.map((pick) => {
+          return baselineMap.get(pick.teamCode) ?? getCurrentOrEmptyProgress(input.competitionKey, pick.teamCode, progress);
+        });
   const progressBaselineMap = new Map(progressBaseline.map((item) => [item.teamCode, item]));
 
   const totalScore = input.picks.reduce((sum, pick) => {
@@ -880,7 +886,7 @@ function calculateFootballEntryTotal(input: {
   const baselineMap = new Map((input.entry.progressBaseline ?? []).map((item) => [item.teamCode, item]));
 
   const matchWeighted = sortByDateAsc(input.events).reduce((sum, event) => {
-    if (hasJoinTimestamp) {
+    if (hasJoinTimestamp && input.competitionKey !== "la-liga") {
       const eventTimestamp = parseEventTimestamp(event);
       if (eventTimestamp === null || eventTimestamp < joinedAtTimestamp) {
         return sum;
@@ -936,6 +942,18 @@ function getBonusesForTeam(
   progress: TeamProgress,
   baseline: TeamProgress = createEmptyProgressBaseline(progress.competitionKey, progress.teamCode)
 ) {
+  if (progress.competitionKey === "la-liga") {
+    return [
+      progress.wonLeague && !baseline.wonLeague ? { label: "Campeón de La Liga", points: 50 } : null,
+      progress.wonLeagueRunnerUp && !baseline.wonLeagueRunnerUp
+        ? { label: "Subcampeón de La Liga", points: 30 }
+        : null,
+      progress.wonLeagueThirdPlace && !baseline.wonLeagueThirdPlace
+        ? { label: "Tercer lugar de La Liga", points: 20 }
+        : null
+    ].filter((item): item is { label: string; points: number } => Boolean(item));
+  }
+
   return [
     progress.reachedRoundOf32 && !baseline.reachedRoundOf32 ? { label: "Pasa a 16avos", points: 10 } : null,
     progress.reachedRoundOf16 && !baseline.reachedRoundOf16 ? { label: "Pasa a octavos", points: 15 } : null,
@@ -1103,7 +1121,7 @@ export async function getEntryScoreBreakdown(
     const matches: MatchScoreBreakdown[] = [];
 
     for (const event of sortByDateAsc(events)) {
-      if (hasJoinTimestamp) {
+      if (hasJoinTimestamp && porra.competitionKey !== "la-liga") {
         const eventTimestamp = parseEventTimestamp(event);
         if (eventTimestamp === null || eventTimestamp < joinedAtTimestamp) {
           continue;

@@ -33,6 +33,9 @@ function createEmptyProgress(competitionKey: CompetitionKey, teamCode: string): 
     wonRunnerUp: false,
     wonThirdPlace: false,
     wonWorldCup: false,
+    wonLeague: false,
+    wonLeagueRunnerUp: false,
+    wonLeagueThirdPlace: false,
     baseScore: 0
   };
 }

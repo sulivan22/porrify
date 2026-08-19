@@ -6,6 +6,18 @@ export function getBaseTeamScore(progress: TeamProgress, competitionKey: Competi
     return progress.baseScore ?? 0;
   }
 
+  if (competitionKey === "la-liga") {
+    return (
+      progress.wins * 3 +
+      progress.draws +
+      progress.goalsFor -
+      progress.goalsAgainst * 0.5 +
+      (progress.wonLeague ? 50 : 0) +
+      (progress.wonLeagueRunnerUp ? 30 : 0) +
+      (progress.wonLeagueThirdPlace ? 20 : 0)
+    );
+  }
+
   return (
     progress.wins * 3 +
     progress.draws * 1 +
@@ -80,6 +92,9 @@ export function getProgressDelta(
     wonRunnerUp: toStageDelta(current.wonRunnerUp, baseline.wonRunnerUp),
     wonThirdPlace: toStageDelta(current.wonThirdPlace, baseline.wonThirdPlace),
     wonWorldCup: toStageDelta(current.wonWorldCup, baseline.wonWorldCup),
+    wonLeague: toStageDelta(current.wonLeague, baseline.wonLeague),
+    wonLeagueRunnerUp: toStageDelta(current.wonLeagueRunnerUp, baseline.wonLeagueRunnerUp),
+    wonLeagueThirdPlace: toStageDelta(current.wonLeagueThirdPlace, baseline.wonLeagueThirdPlace),
     baseScore: toNumberDelta(current.baseScore, baseline.baseScore)
   };
 }

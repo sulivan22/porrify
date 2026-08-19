@@ -34,7 +34,8 @@ export function LandingScoringTabs() {
           <>
             <p>Eliges 10 equipos y cada posición multiplica los puntos: x10, x9, x8... hasta x1.</p>
             <p>Partido ganado suma 3, empate 1, derrota 0. Cada gol a favor suma 1 y cada gol en contra resta 0.5.</p>
-            <p>En La Liga no hay bonos por fases. Los puntos empiezan a contar desde que el usuario crea o se une a la porra.</p>
+            <p>Bonos de clasificación final: campeón +50, subcampeón +30 y tercer lugar +20.</p>
+            <p>Los puntos empiezan a contar desde que el usuario crea o se une a la porra.</p>
           </>
         )}
       </div>
