@@ -9,6 +9,7 @@ import {
 import {
   competitionApiConfig,
   fetchCompetitionSeasonEvents,
+  fetchFreeLeagueResults,
   fetchEventById,
   fetchEventResults,
   SportsDbEvent
@@ -84,25 +85,11 @@ function getStageLabel(event: SportsDbEvent) {
 }
 
 function markStage(progress: TeamProgress, stage: ReturnType<typeof getStageLabel>) {
-  if (stage === "round32") {
-    progress.reachedRoundOf32 = true;
-  }
-
-  if (stage === "round16") {
-    progress.reachedRoundOf16 = true;
-  }
-
-  if (stage === "quarter") {
-    progress.reachedQuarterFinal = true;
-  }
-
-  if (stage === "semi") {
-    progress.reachedSemiFinal = true;
-  }
-
-  if (stage === "final") {
-    progress.reachedFinal = true;
-  }
+  if (stage === "round32") progress.reachedRoundOf32 = true;
+  if (stage === "round16") progress.reachedRoundOf16 = true;
+  if (stage === "quarter") progress.reachedQuarterFinal = true;
+  if (stage === "semi") progress.reachedSemiFinal = true;
+  if (stage === "final") progress.reachedFinal = true;
 }
 
 function applyResult(progress: TeamProgress, goalsFor: number, goalsAgainst: number) {
@@ -111,15 +98,11 @@ function applyResult(progress: TeamProgress, goalsFor: number, goalsAgainst: num
 
   if (goalsFor > goalsAgainst) {
     progress.wins += 1;
-    return;
-  }
-
-  if (goalsFor < goalsAgainst) {
+  } else if (goalsFor < goalsAgainst) {
     progress.losses += 1;
-    return;
+  } else {
+    progress.draws += 1;
   }
-
-  progress.draws += 1;
 }
 
 function applyStageWinner(
@@ -142,37 +125,18 @@ function applyStageWinner(
   } else {
     const homeExtra = toScore(event?.intHomeScoreExtra);
     const awayExtra = toScore(event?.intAwayScoreExtra);
-
     if (homeExtra !== null && awayExtra !== null && homeExtra !== awayExtra) {
       winner = homeExtra > awayExtra ? homeProgress : awayProgress;
       loser = homeExtra > awayExtra ? awayProgress : homeProgress;
     }
   }
 
-  if (!winner || !loser) {
-    return;
-  }
-
-  if (stage === "round32") {
-    winner.reachedRoundOf16 = true;
-  }
-
-  if (stage === "round16") {
-    winner.reachedQuarterFinal = true;
-  }
-
-  if (stage === "quarter") {
-    winner.reachedSemiFinal = true;
-  }
-
-  if (stage === "semi") {
-    winner.reachedFinal = true;
-  }
-
-  if (stage === "third-place") {
-    winner.wonThirdPlace = true;
-  }
-
+  if (!winner || !loser) return;
+  if (stage === "round32") winner.reachedRoundOf16 = true;
+  if (stage === "round16") winner.reachedQuarterFinal = true;
+  if (stage === "quarter") winner.reachedSemiFinal = true;
+  if (stage === "semi") winner.reachedFinal = true;
+  if (stage === "third-place") winner.wonThirdPlace = true;
   if (stage === "final") {
     loser.wonRunnerUp = true;
     winner.wonWorldCup = true;
@@ -180,16 +144,11 @@ function applyStageWinner(
 }
 
 async function enrichPenaltyEvents(events: SportsDbEvent[]) {
-  return Promise.all(
-    events.map(async (event) => {
-      if (!event.idEvent || !["PEN", "AP"].includes(event.strStatus ?? "")) {
-        return event;
-      }
-
-      const lookupEvent = await fetchEventById(event.idEvent).catch(() => null);
-      return lookupEvent ? { ...event, ...lookupEvent } : event;
-    })
-  );
+  return Promise.all(events.map(async (event) => {
+    if (!event.idEvent || !["PEN", "AP"].includes(event.strStatus ?? "")) return event;
+    const lookupEvent = await fetchEventById(event.idEvent).catch(() => null);
+    return lookupEvent ? { ...event, ...lookupEvent } : event;
+  }));
 }
 
 function materializeProgress(competitionKey: CompetitionKey, events: SportsDbEvent[], teamCodes: string[]) {
@@ -198,17 +157,11 @@ function materializeProgress(competitionKey: CompetitionKey, events: SportsDbEve
   for (const event of events) {
     const homeCode = event.idHomeTeam ?? null;
     const awayCode = event.idAwayTeam ?? null;
-
-    if (!homeCode || !awayCode) {
-      continue;
-    }
+    if (!homeCode || !awayCode) continue;
 
     const homeProgress = progressMap.get(homeCode);
     const awayProgress = progressMap.get(awayCode);
-
-    if (!homeProgress || !awayProgress) {
-      continue;
-    }
+    if (!homeProgress || !awayProgress) continue;
 
     const stage = getStageLabel(event);
     markStage(homeProgress, stage);
@@ -216,10 +169,7 @@ function materializeProgress(competitionKey: CompetitionKey, events: SportsDbEve
 
     const homeScore = toScore(event.intHomeScore);
     const awayScore = toScore(event.intAwayScore);
-
-    if (homeScore === null || awayScore === null) {
-      continue;
-    }
+    if (homeScore === null || awayScore === null) continue;
 
     applyResult(homeProgress, homeScore, awayScore);
     applyResult(awayProgress, awayScore, homeScore);
@@ -231,48 +181,23 @@ function materializeProgress(competitionKey: CompetitionKey, events: SportsDbEve
 
 function pointsByRacePosition(position: number) {
   switch (position) {
-    case 1:
-      return 25;
-    case 2:
-      return 18;
-    case 3:
-      return 15;
-    case 4:
-      return 12;
-    case 5:
-      return 10;
-    case 6:
-      return 8;
-    case 7:
-      return 6;
-    case 8:
-      return 4;
-    case 9:
-      return 2;
-    case 10:
-      return 1;
-    default:
-      return 0;
+    case 1: return 25;
+    case 2: return 18;
+    case 3: return 15;
+    case 4: return 12;
+    case 5: return 10;
+    case 6: return 8;
+    case 7: return 6;
+    case 8: return 4;
+    case 9: return 2;
+    case 10: return 1;
+    default: return 0;
   }
 }
 
 function isFormulaOneRaceEvent(event: SportsDbEvent) {
   const source = `${event.strEvent ?? ""} ${event.strFilename ?? ""}`.toLowerCase();
-
-  if (!source.includes("grand prix")) {
-    return false;
-  }
-
-  if (
-    source.includes("sprint") ||
-    source.includes("qualifying") ||
-    source.includes("practice") ||
-    source.includes("test") ||
-    source.includes("shootout")
-  ) {
-    return false;
-  }
-
+  if (!source.includes("grand prix") || /sprint|qualifying|practice|test|shootout/.test(source)) return false;
   return true;
 }
 
@@ -280,13 +205,7 @@ async function materializeFormulaOneProgress(events: SportsDbEvent[], driverCode
   const progressMap = getProgressMap("formula-1", driverCodes);
 
   for (const event of events) {
-    if (!event.idEvent) {
-      continue;
-    }
-
-    if (!isFormulaOneRaceEvent(event)) {
-      continue;
-    }
+    if (!event.idEvent || !isFormulaOneRaceEvent(event)) continue;
 
     const eventResults = await fetchEventResults(event.idEvent).catch(() => []);
     const driverBestPoints = new Map<string, number>();
@@ -294,16 +213,11 @@ async function materializeFormulaOneProgress(events: SportsDbEvent[], driverCode
     for (const result of eventResults) {
       const driverCode = result.idPlayer ?? null;
       const position = Number(result.intPosition ?? "");
-      if (!driverCode) {
-        continue;
-      }
+      if (!driverCode) continue;
 
       const pointsFromApi = Number(result.intPoints ?? "");
       const hasApiPoints = Number.isFinite(pointsFromApi);
-
-      if (!hasApiPoints && !Number.isFinite(position)) {
-        continue;
-      }
+      if (!hasApiPoints && !Number.isFinite(position)) continue;
 
       const points = hasApiPoints ? pointsFromApi : pointsByRacePosition(position);
       const current = driverBestPoints.get(driverCode) ?? Number.NEGATIVE_INFINITY;
@@ -312,10 +226,7 @@ async function materializeFormulaOneProgress(events: SportsDbEvent[], driverCode
 
     for (const [driverCode, points] of driverBestPoints.entries()) {
       const progress = progressMap.get(driverCode);
-      if (!progress) {
-        continue;
-      }
-      progress.baseScore = (progress.baseScore ?? 0) + points;
+      if (progress) progress.baseScore = (progress.baseScore ?? 0) + points;
     }
   }
 
@@ -323,7 +234,11 @@ async function materializeFormulaOneProgress(events: SportsDbEvent[], driverCode
 }
 
 export async function syncCompetitionData(competitionKey: CompetitionKey) {
-  const scheduledEvents = await fetchCompetitionSeasonEvents(competitionKey);
+  const scheduledEvents =
+    competitionKey === "la-liga"
+      ? await fetchFreeLeagueResults(competitionKey)
+      : await fetchCompetitionSeasonEvents(competitionKey);
+
   const events =
     competitionKey === "world-cup" ? await enrichPenaltyEvents(scheduledEvents) : scheduledEvents;
   const competition = await getCompetitionCatalogItem(competitionKey);
