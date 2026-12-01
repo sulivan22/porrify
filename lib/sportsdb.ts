@@ -2,6 +2,7 @@ import { CompetitionKey } from "@/lib/types";
 
 type SportsDbResponse<T> = {
   schedule?: T[] | null;
+  events?: T[] | null;
   lookup?: T[] | null;
   list?: T[] | null;
 };
@@ -124,6 +125,56 @@ async function fetchSportsDb<T>(path: string) {
   }
 
   return (await response.json()) as SportsDbResponse<T>;
+}
+
+/**
+ * Reads only completed league matches through TheSportsDB's public v1 endpoint.
+ * It does not request schedules, teams, badges or other paid-tier fields.
+ */
+export async function fetchFreeLeagueResults(competitionKey: CompetitionKey) {
+  const config = competitionApiConfig[competitionKey];
+  const url = new URL("https://www.thesportsdb.com/api/v1/json/123/eventsseason.php");
+  url.searchParams.set("id", config.leagueId);
+  url.searchParams.set("s", config.season);
+
+  const response = await fetch(url, {
+    cache: "no-store",
+    headers: { Accept: "application/json" }
+  });
+
+  if (!response.ok) {
+    throw new Error(`TheSportsDB respondió con ${response.status}`);
+  }
+
+  const payload = (await response.json()) as SportsDbResponse<SportsDbEvent>;
+  return (payload.events ?? [])
+    .filter((event) => {
+      if (!event.dateEvent || event.dateEvent < config.seasonStart || event.dateEvent > config.seasonEnd) {
+        return false;
+      }
+
+      const homeScore = event.intHomeScore;
+      const awayScore = event.intAwayScore;
+      return (
+        homeScore !== null && homeScore !== undefined && homeScore !== "" && Number.isFinite(Number(homeScore)) &&
+        awayScore !== null && awayScore !== undefined && awayScore !== "" && Number.isFinite(Number(awayScore))
+      );
+    })
+    .map((event) => ({
+      idEvent: event.idEvent,
+      idHomeTeam: event.idHomeTeam,
+      idAwayTeam: event.idAwayTeam,
+      strEvent: event.strEvent,
+      dateEvent: event.dateEvent,
+      strHomeTeam: event.strHomeTeam,
+      strAwayTeam: event.strAwayTeam,
+      intHomeScore: event.intHomeScore,
+      intAwayScore: event.intAwayScore,
+      intHomeScoreExtra: event.intHomeScoreExtra,
+      intAwayScoreExtra: event.intAwayScoreExtra,
+      strStatus: event.strStatus,
+      strResult: event.strResult
+    }));
 }
 
 export async function fetchCompetitionSeasonEvents(competitionKey: CompetitionKey) {
